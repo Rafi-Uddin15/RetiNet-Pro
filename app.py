@@ -7,7 +7,6 @@ from PIL import Image
 import numpy as np
 import cv2
 from pytorch_grad_cam import GradCAM
-from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
 from pytorch_grad_cam.utils.image import show_cam_on_image
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
@@ -328,14 +327,14 @@ with tab_analysis:
                 
                 # Display Logic
                 st.markdown('<div class="result-box">', unsafe_allow_html=True)
-                st.markdown(f"<h3>Diagnosis Result</h3>", unsafe_allow_html=True)
+                st.markdown("<h3>Diagnosis Result</h3>", unsafe_allow_html=True)
                 
                 # Color-coded Result
                 color = "green" if pred_idx == 0 else "orange" if pred_idx < 3 else "red"
                 st.markdown(f'<p class="result-label" style="color:{color};">{prediction}</p>', unsafe_allow_html=True)
                 
                 st.markdown("---")
-                st.markdown(f"**💡 Recommendation:**")
+                st.markdown("**💡 Recommendation:**")
                 st.info(recommendation)
                 
                 st.markdown("</div>", unsafe_allow_html=True)

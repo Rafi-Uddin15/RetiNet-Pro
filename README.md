@@ -1,61 +1,82 @@
-# 👁️ RetiNet AI Suite
-### Clinical-Grade Diabetic Retinopathy Detection System
+# RetiNet-Pro: Diabetic Retinopathy Grading with a Swin Transformer
 
-![PyTorch](https://img.shields.io/badge/PyTorch-Deep_Learning-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)
-![Computer Vision](https://img.shields.io/badge/CV-Swin_Transformer-green?style=for-the-badge)
-![Streamlit](https://img.shields.io/badge/Streamlit-Web_App-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+[![Docker build](https://github.com/Rafi-Uddin15/RetiNet-Pro/actions/workflows/docker.yml/badge.svg)](https://github.com/Rafi-Uddin15/RetiNet-Pro/actions/workflows/docker.yml)
 
----
+Diabetic retinopathy is a leading cause of preventable blindness, and screening depends on
+specialists reading fundus photographs. This project grades fundus images on the five-level
+international scale (0 = no DR to 4 = proliferative DR) and shows a Grad-CAM map of the regions
+behind each prediction, packaged as a local Streamlit application.
 
-## 💡 Project Vision
-Diabetic Retinopathy (DR) is a leading cause of blindness. **RetiNet** bridges the gap between complex AI research and clinical application. It is a full-stack **Computer Vision** system that allows doctors to upload retinal scans and receive an instant diagnosis with **Explainable AI (Grad-CAM)** visualizations.
+It is a research prototype trained on a public dataset, not a medical device.
 
-**Why this matters**: Enables early detection in remote areas without needing an on-site specialist.
+## Model
 
----
+- **Backbone**: Swin Transformer V2 (base, window 8, 256 px), ImageNet-pretrained, via `timm`.
+  Shifted-window attention sees both small lesions (microaneurysms, haemorrhages) and the
+  global layout of the retina.
+- **Head**: dropout, 512-unit layer with batch normalisation and GELU, dropout, 5-way output.
+- **Preprocessing**: the black border around the retina is cropped before resizing, identically
+  in training and in the app.
 
-## ⚙️ Technical Innovation
-RetiNet fine-tunes an ImageNet-pretrained **Swin Transformer V2 (Base, window 8, 256px)** with a custom MLP head:
-*   **Attention Mechanism**: Shifted-window self-attention captures both small lesions (microaneurysms, hemorrhages) and global retinal context.
-*   **Evaluation**: 5-fold stratified cross-validation on APTOS 2019, with minority-class oversampling applied only inside each training fold. An earlier evaluation oversampled before splitting, which leaked duplicate images into validation and overstated the scores; the numbers below are from the corrected run.
+## Evaluation
 
-| Out-of-fold metric (3,662 images, each scored once) | Score |
+5-fold stratified cross-validation on [APTOS 2019](https://www.kaggle.com/competitions/aptos2019-blindness-detection)
+(3,662 images). Minority classes are oversampled only inside each training fold.
+
+An earlier version oversampled before splitting, which put copies of the same images into both
+training and validation and overstated the scores. The numbers below come from the corrected
+run, with every image scored exactly once, by the model that did not train on it:
+
+| Out-of-fold metric (3,662 images) | Score |
 | :--- | :--- |
 | 5-grade accuracy | 83.6% |
-| Quadratic Weighted Kappa | 0.907 |
+| Quadratic weighted kappa | 0.907 |
 | Any DR (grade 1+): sensitivity / specificity | 99.1% / 98.1% |
 | Referable DR (grade 2+): sensitivity / specificity | 89.9% / 96.0% |
-| Severe (grade 3) / Proliferative (grade 4) recall | 52.8% / 58.0% |
-*   **Explainability**: Generates Grad-CAM heatmaps so doctors can trust *why* the AI made a decision.
+| Severe (grade 3) / proliferative (grade 4) recall | 52.8% / 58.0% |
 
----
+Detecting whether any retinopathy is present is reliable; telling the two most severe grades
+apart is the weak point, which matches how few such images APTOS contains.
 
-## 🖥️ Application Features
-1.  **Auto-Quality Check**: Algorithms check image sharpness/brightness before processing.
-2.  **Live Inference**: Runs in <2 seconds on a standard CPU/GPU.
-3.  **PDF Reports**: Generates a professional patient report with diagnosis and next steps.
-4.  **Privacy**: Zero-cloud dependency; all processing is local.
+## Application
 
-## 🚀 Quick Start (Docker)
-The easiest way to run the full suite:
+`app.py` (Streamlit) takes an uploaded fundus photograph and shows:
+
+- the predicted grade with its class probabilities;
+- a Grad-CAM heat map for the predicted class, computed on the model's last-but-one Swin stage
+  and drawn on the original photograph, with the black border masked out;
+- a downloadable PDF summary with the grade and a referral suggestion.
+
+Everything runs locally; no image leaves the machine.
+
+## Running it
 
 ```bash
-# 1. Build the container
+# Docker (the model weights are stored with Git LFS: run `git lfs pull` after cloning)
 docker build -t retinet-app .
-
-# 2. Run the application
 docker run -p 8501:8501 retinet-app
+# then open http://localhost:8501
+
+# or directly
+pip install -r requirements.txt
+streamlit run app.py
 ```
-Access the dashboard at `http://localhost:8501`.
 
----
+## Repository
 
-## 📂 Tech Stack Details
-*   **Model Training**: PyTorch, Albumentations (Augmentation), Timm (Models).
-*   **Frontend**: Streamlit, Plotly (Charts).
-*   **Backend Logic**: Python, OpenCV.
-*   **Deployment**: Docker.
+```
+app.py                                   Streamlit app: inference, Grad-CAM, PDF report
+best_model.pth                           trained weights (Git LFS, 350 MB)
+RetiNet_Research_Main.ipynb              Swin V2 (base) training and 5-fold cross-validation (the app's model)
+dr_detection_custom.ipynb                Swin V2 (tiny) + coordinate attention, EyePACS 2015
+dr_detection_transfer_learning.ipynb     Swin V2 (small) pre-trained on EyePACS 2015, fine-tuned on APTOS
+dr_detection_v2_sota.ipynb               MaxViT (base, 384 px) comparison
+kaggle_setup.py                          dataset download on Kaggle
+Dockerfile                               container for the app
+```
 
----
-**Author**: Rafi Uddin | [LinkedIn](https://www.linkedin.com/in/rafi-uddin15)
+## Limitations
+
+- One public dataset from one source; performance on other cameras and populations is untested.
+- Grade 3 and 4 recall (about 53% and 58%) is too low for unsupervised use.
+- Grad-CAM shows where the model looked, not whether it looked for the right reason.
