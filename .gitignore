@@ -9,3 +9,6 @@
 !RetiNet_Research_Main.ipynb
 !README.md
 !.gitignore
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml

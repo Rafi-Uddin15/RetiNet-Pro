@@ -1,0 +1,16 @@
+name: Docker build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the app image
+        run: docker build -t retinet-app .
+      - name: Check the app's imports inside the image
+        run: docker run --rm retinet-app python -c "import cv2, torch, timm, streamlit, reportlab, pytorch_grad_cam; print('imports ok')"
